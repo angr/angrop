@@ -1281,6 +1281,19 @@ def test_exact_move():
     rop.analyze_gadget(5)
     rop.move_regs(rdi='rax')
 
+def test_undecodable_gadget_raises_rop_exception():
+    proj = angr.load_shellcode(b"\x5f\xc3\x47\x08\xc3", "x86_64", load_address=0x400000, auto_load_libs=False)
+    rop = proj.analyses.ROP()
+    gadget = rop.analyze_gadget(0x400000)
+    assert gadget is not None
+    gadget.addr = 0x400002
+    gadget.bbl_addrs = [0x400002]
+    try:
+        rop.chain_builder._reg_setter._build_reg_setting_chain([gadget], {})
+        assert False, "Expected RopException on undecodable gadget"
+    except RopException:
+        pass
+
 def run_all():
     functions = globals()
     all_functions = {x:y for x, y in functions.items() if x.startswith('test_')}
