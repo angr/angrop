@@ -417,19 +417,22 @@ class Builder:
                 raise ValueError("huh?")
 
             # step following the trace
-            for addr in gadget.bbl_addrs[1:]:
+            try:
+                for addr in gadget.bbl_addrs[1:]:
+                    succ = state.step()
+                    succ_states = [
+                        state
+                        for state in succ.successors
+                        if state.solver.is_true(state.ip == addr)
+                    ]
+                    if len(succ_states) != 1:
+                        raise RopException(
+                            "Zero or multiple states match address of next block"
+                        )
+                    state = succ_states[0]
                 succ = state.step()
-                succ_states = [
-                    state
-                    for state in succ.successors
-                    if state.solver.is_true(state.ip == addr)
-                ]
-                if len(succ_states) != 1:
-                    raise RopException(
-                        "Zero or multiple states match address of next block"
-                    )
-                state = succ_states[0]
-            succ = state.step()
+            except (angr.errors.AngrError, angr.errors.SimError) as e:
+                raise RopException("Fail to step gadget state") from e
             if succ.flat_successors or len(succ.unconstrained_successors) != 1:
                 raise RopException(
                     "Executing gadget doesn't result in a single unconstrained state"
